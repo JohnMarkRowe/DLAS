@@ -1,6 +1,8 @@
 # Lookout cameras — view-only public feed plan
 
-High Peak and West Mountain have Eseepro/EseeCloud PTZ cameras on Mobile
+High Peak and West Mountain have Eseepro/EseeCloud PTZ cameras (web portal:
+https://v.dvr163.com — the vendor cloud login; never link this publicly,
+it is the control path) on Mobile
 Citizen cell modems. Goal: the public DLAS page shows the view; nobody
 outside net control can move or configure the cameras.
 
