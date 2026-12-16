@@ -645,7 +645,7 @@
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
-        statusEl.textContent = "You're signed up — check your inbox for a confirmation email.";
+        statusEl.textContent = "Almost done — check your inbox and click the confirmation link to finish signing up.";
         statusEl.className = "alert-status success";
         e.target.reset();
       } else {

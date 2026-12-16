@@ -149,6 +149,56 @@ function newToken() {
   return crypto.randomUUID();
 }
 
+function confirmUrl(env, token) {
+  return `${env.SELF_URL}/confirm?token=${encodeURIComponent(token)}`;
+}
+
+// Rate limits for /subscribe. Generous for a human signing up once,
+// useless for a script subscribing a list of strangers.
+const RATE_LIMITS = [
+  { scope: "ip", max: 5, windowMs: 60 * 60 * 1000 },        // 5/hour/IP
+  { scope: "email", max: 3, windowMs: 24 * 60 * 60 * 1000 }, // 3/day/address
+];
+
+async function hashIp(ip) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(ip || "unknown")
+  );
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+// Returns true if this attempt is within limits (and records it).
+async function checkRateLimit(env, ipHash, email) {
+  const now = Date.now();
+  for (const { scope, max, windowMs } of RATE_LIMITS) {
+    const key = scope === "ip" ? ipHash : email;
+    const since = new Date(now - windowMs).toISOString();
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM subscribe_attempts WHERE scope = ? AND key = ? AND attempted_at >= ?"
+    )
+      .bind(scope, key, since)
+      .first();
+    if (row && row.n >= max) return false;
+  }
+  const ts = new Date(now).toISOString();
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO subscribe_attempts (scope, key, attempted_at) VALUES ('ip', ?, ?)"
+    ).bind(ipHash, ts),
+    env.DB.prepare(
+      "INSERT INTO subscribe_attempts (scope, key, attempted_at) VALUES ('email', ?, ?)"
+    ).bind(email, ts),
+    // Opportunistic cleanup so the table cannot grow without bound.
+    env.DB.prepare("DELETE FROM subscribe_attempts WHERE attempted_at < ?").bind(
+      new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString()
+    ),
+  ]);
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Scheduled job
 // ---------------------------------------------------------------------------
@@ -216,6 +266,7 @@ function corsHeaders(env) {
 
 async function handleSubscribe(request, env) {
   const headers = { ...corsHeaders(env), "Content-Type": "application/json" };
+  const ok = () => new Response(JSON.stringify({ ok: true }), { headers });
 
   let body;
   try {
@@ -242,35 +293,60 @@ async function handleSubscribe(request, env) {
   }
 
   try {
-    const token = newToken();
-    await env.DB.prepare(
-      `INSERT INTO subscribers (email, unsubscribe_token, created_at, status)
-       VALUES (?, ?, ?, 'active')
-       ON CONFLICT(email) DO UPDATE SET status = 'active'`
-    )
-      .bind(email, token, new Date().toISOString())
-      .run();
+    const ipHash = await hashIp(request.headers.get("CF-Connecting-IP"));
+    if (!(await checkRateLimit(env, ipHash, email))) {
+      return new Response(
+        JSON.stringify({
+          error: "Too many signup attempts. Please try again later.",
+        }),
+        { status: 429, headers }
+      );
+    }
 
-    // On a re-subscribe, keep the existing token rather than the fresh one
-    // just generated, so old unsubscribe links already sent still work.
-    const row = await env.DB.prepare(
-      "SELECT unsubscribe_token FROM subscribers WHERE email = ?"
+    const existing = await env.DB.prepare(
+      "SELECT status FROM subscribers WHERE email = ?"
     )
       .bind(email)
       .first();
-    const activeToken = (row && row.unsubscribe_token) || token;
+
+    // Already subscribed: say nothing and send nothing. Re-emailing an
+    // active address on every POST is exactly the abuse this prevents.
+    if (existing && existing.status === "active") return ok();
+
+    // Double opt-in: store as pending with a fresh confirm token. No
+    // alerts go to a pending address; only the inbox owner clicking the
+    // confirmation link activates it.
+    const confirmToken = newToken();
+    const expires = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+    await env.DB.prepare(
+      `INSERT INTO subscribers
+         (email, unsubscribe_token, confirm_token, confirm_expires_at, created_at, status)
+       VALUES (?, ?, ?, ?, ?, 'pending')
+       ON CONFLICT(email) DO UPDATE SET
+         status = 'pending',
+         confirm_token = excluded.confirm_token,
+         confirm_expires_at = excluded.confirm_expires_at`
+    )
+      .bind(email, newToken(), confirmToken, expires, new Date().toISOString())
+      .run();
 
     await sendEmail(
       env,
       email,
-      "You're subscribed to Diamond Lakes Skywarn alerts",
-      "You'll get an email whenever the Storm Prediction Center posts a " +
-        "Marginal risk or higher on the Day 1-3 convective outlook for " +
-        "Garland, Montgomery, Hot Spring, Pike, or Polk County, AR.\n\n" +
-        "This is a volunteer service, not an official NWS product — " +
-        "always follow official NWS warnings first.\n\n" +
-        `Unsubscribe any time: ${unsubscribeUrl(env, activeToken)}\n`
+      "Confirm your Diamond Lakes Skywarn alerts",
+      "Someone (hopefully you) asked to subscribe this address to " +
+        "Diamond Lakes Skywarn severe-weather email alerts.\n\n" +
+        "Confirm here within 48 hours:\n" +
+        `${confirmUrl(env, confirmToken)}\n\n` +
+        "You'll then get an email whenever the Storm Prediction Center " +
+        "posts a Marginal risk or higher on the Day 1-3 convective " +
+        "outlook for Garland, Montgomery, Hot Spring, Pike, or Polk " +
+        "County, AR.\n\n" +
+        "If you didn't ask for this, ignore this email — you will not " +
+        "be subscribed and no alerts will be sent. This is a volunteer " +
+        "service, not an official NWS product."
     );
+    return ok();
   } catch (err) {
     console.error(err);
     return new Response(JSON.stringify({ error: "Server error, try again." }), {
@@ -278,8 +354,52 @@ async function handleSubscribe(request, env) {
       headers,
     });
   }
+}
 
-  return new Response(JSON.stringify({ ok: true }), { headers });
+async function handleConfirm(request, env) {
+  const token = new URL(request.url).searchParams.get("token");
+  const html = (message) =>
+    new Response(
+      `<!doctype html><meta charset="utf-8"><title>Diamond Lakes Skywarn</title>` +
+        `<body style="font-family:sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;">` +
+        `<p>${message}</p></body>`,
+      { headers: { "Content-Type": "text/html; charset=utf-8" } }
+    );
+
+  if (!token) return html("Missing confirmation token.");
+
+  const row = await env.DB.prepare(
+    "SELECT email, status, confirm_expires_at FROM subscribers WHERE confirm_token = ?"
+  )
+    .bind(token)
+    .first();
+
+  if (!row) {
+    return html(
+      "That confirmation link is not valid. It may already have been used — " +
+        "if you are receiving alerts, you are subscribed."
+    );
+  }
+  if (row.status === "active") {
+    return html("You're already subscribed to Diamond Lakes Skywarn alerts.");
+  }
+  if (row.confirm_expires_at && row.confirm_expires_at < new Date().toISOString()) {
+    return html(
+      "That confirmation link has expired. Please sign up again on the " +
+        "Diamond Lakes Skywarn page and use the fresh link."
+    );
+  }
+
+  await env.DB.prepare(
+    "UPDATE subscribers SET status = 'active', confirm_token = NULL, confirm_expires_at = NULL WHERE confirm_token = ?"
+  )
+    .bind(token)
+    .run();
+
+  return html(
+    "You're subscribed to Diamond Lakes Skywarn alerts. Every alert " +
+      "email includes a one-click unsubscribe link."
+  );
 }
 
 async function handleUnsubscribe(request, env) {
@@ -310,6 +430,9 @@ export default {
     }
     if (url.pathname === "/subscribe" && request.method === "POST") {
       return handleSubscribe(request, env);
+    }
+    if (url.pathname === "/confirm" && request.method === "GET") {
+      return handleConfirm(request, env);
     }
     if (url.pathname === "/unsubscribe" && request.method === "GET") {
       return handleUnsubscribe(request, env);

@@ -86,6 +86,30 @@ given outlook issuance, everyone on the active subscriber list gets one
 email; the `sent_alerts` table prevents re-sending for outlooks that
 haven't changed since the last check.
 
+## Signup protection (double opt-in + rate limiting)
+
+`/subscribe` is public, so it is hardened against being used to subscribe
+strangers or burn the Resend quota:
+
+- **Double opt-in:** a signup is stored as `pending` and receives a
+  confirmation email with a 48-hour link (`/confirm?token=...`). No alerts
+  are sent until the inbox owner clicks it. Ignoring the email subscribes
+  nobody.
+- **Rate limits:** at most 5 signup attempts per hour per IP (stored only
+  as a SHA-256 hash) and 3 confirmation emails per day per address;
+  excess attempts get HTTP 429.
+- **Already subscribed:** posting an active address returns success but
+  sends no email.
+
+Upgrading an existing deployment: run the migration once, then redeploy:
+
+```bash
+wrangler d1 execute dlas-alerts --file=migration-2026-12-double-opt-in.sql
+wrangler deploy
+```
+
+Existing active subscribers are unaffected.
+
 ## Unsubscribing
 
 Every email includes a one-click unsubscribe link
