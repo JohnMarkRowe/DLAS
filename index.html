@@ -609,6 +609,27 @@
         </div>
       </div>
     </div>
+
+    <div class="grid" style="margin-top:16px;">
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9Z" fill="currentColor" stroke="none"/></svg></div>
+        <h3>Technician video course</h3>
+        <p>Every question in the current Technician pool — 409 questions — walked through on video by Arkansas AUXCOMM. Start here; this is the license that gets you on the Skywarn net.</p>
+        <div class="card-links" data-tutorial="technician"></div>
+      </article>
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9Z" fill="currentColor" stroke="none"/></svg></div>
+        <h3>General video course</h3>
+        <p>The full General-class pool — 423 questions — for the HF privileges used across Arkansas AUXCOMM operations once you're active locally.</p>
+        <div class="card-links" data-tutorial="general"></div>
+      </article>
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9Z" fill="currentColor" stroke="none"/></svg></div>
+        <h3>Extra video course</h3>
+        <p>The complete Amateur Extra pool — 599 questions — for full privileges on every amateur band.</p>
+        <div class="card-links" data-tutorial="extra"></div>
+      </article>
+    </div>
   </section>
 
   <section class="block" id="safety">
@@ -635,6 +656,31 @@
     <span class="foot-mono">NWS County Warning Area: LZK · Garland, Montgomery, Pike &amp; Hot Spring Co., AR</span>
   </div>
 </footer>
+
+<script>
+  // ---- License tutorial videos ----------------------------------------
+  // Arkansas AUXCOMM video courses on YouTube. When a course playlist
+  // is published, set its playlistId here and the card button links
+  // straight to it; until then the card points at the channel.
+  const DLAS_TUTORIALS = {
+    technician: { playlistId: null },
+    general:    { playlistId: null },
+    extra:      { playlistId: null },
+  };
+  const DLAS_YOUTUBE_CHANNEL = "https://www.youtube.com/@ArkansasAUXCOMM-o3u";
+
+  document.querySelectorAll("[data-tutorial]").forEach((el) => {
+    const cfg = DLAS_TUTORIALS[el.dataset.tutorial] || {};
+    if (cfg.playlistId) {
+      el.innerHTML =
+        `<a class="btn" href="https://www.youtube.com/playlist?list=${encodeURIComponent(cfg.playlistId)}" target="_blank" rel="noopener">Watch the course ↗</a>`;
+    } else {
+      el.innerHTML =
+        '<span class="badge-needslink">Videos coming soon</span>' +
+        `<a class="btn" href="${DLAS_YOUTUBE_CHANNEL}" target="_blank" rel="noopener">AUXCOMM YouTube ↗</a>`;
+    }
+  });
+</script>
 
 <script>
   // ---- Lookout cameras -------------------------------------------------
