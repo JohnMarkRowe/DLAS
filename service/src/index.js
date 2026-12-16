@@ -109,10 +109,15 @@ async function checkOutlooks() {
 // ---------------------------------------------------------------------------
 
 async function sendEmail(env, to, subject, text) {
+  const apiKey = String(env.RESEND_API_KEY || "").replace(/^\uFEFF+/, "").trim();
+  if (!apiKey) {
+    console.error("RESEND_API_KEY is not configured");
+    return false;
+  }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -125,7 +130,9 @@ async function sendEmail(env, to, subject, text) {
 
   if (!res.ok) {
     console.error(`Resend send to ${to} failed: ${res.status} ${await res.text()}`);
+    return false;
   }
+  return true;
 }
 
 function unsubscribeUrl(env, token) {
@@ -347,7 +354,7 @@ async function handleSubscribe(request, env) {
       .bind(email, newToken(), confirmToken, expires, new Date().toISOString())
       .run();
 
-    await sendEmail(
+    const sent = await sendEmail(
       env,
       email,
       "Confirm your Diamond Lakes Area Skywarn alerts",
@@ -363,6 +370,12 @@ async function handleSubscribe(request, env) {
         "be subscribed and no alerts will be sent. This is a volunteer " +
         "service, not an official NWS product."
     );
+    if (!sent) {
+      return new Response(
+        JSON.stringify({ error: "The confirmation email could not be sent. Please try again." }),
+        { status: 502, headers }
+      );
+    }
     return ok();
   } catch (err) {
     console.error(err);
