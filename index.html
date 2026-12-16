@@ -8,12 +8,13 @@
 
 <!--
   ============================================================
-  TWO LINKS STILL NEED REAL URLS FROM THE SITE OWNER.
-  Search this file for "NEEDS-LINK" and replace the href="#"
-  values (and remove the .pending class + badge) once you have:
-    1) High Peak lookout camera URL
-    2) West Mountain lookout camera URL
-  (Both Ambient Weather stations and the YouTube channel are wired up.)
+  CAMERA VIEWERS (High Peak / West Mountain) are built in below.
+  To bring a camera live, set its snapshotUrl (and, during severe
+  weather, its youtubeLiveId) in the DLAS_CAMERAS config near the
+  bottom of this file. See cameras/README.md for the site plan:
+  the public page only ever shows a pushed still or a YouTube
+  restream — it never connects to the camera, so there is no
+  PTZ/control path for visitors to abuse.
   ============================================================
 -->
 
@@ -195,6 +196,25 @@
     background:transparent; border-style:dashed; color:var(--text-muted); cursor:default;
     position:relative;
   }
+  .cam-view{
+    position:relative; aspect-ratio:16/9; border-radius:9px; overflow:hidden;
+    background:var(--surface-2); border:1px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .cam-view img, .cam-view iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; object-fit:cover; }
+  .cam-view .cam-empty{
+    font-family:"IBM Plex Mono"; font-size:.7rem; letter-spacing:.04em;
+    color:var(--text-muted); text-align:center; padding:12px;
+  }
+  .cam-meta{
+    display:flex; justify-content:space-between; align-items:center;
+    font-family:"IBM Plex Mono"; font-size:.68rem; color:var(--text-muted);
+  }
+  .cam-live{
+    color:#fff; background:#c0392b; border-radius:4px; padding:2px 7px;
+    font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+  }
+
   .badge-needslink{
     font-family:"IBM Plex Mono"; font-size:.62rem; font-weight:600; letter-spacing:.06em;
     text-transform:uppercase; color:var(--text-muted); border:1px dashed var(--border);
@@ -495,10 +515,11 @@
         <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20l7-14 4 7 3-4 6 11H2Z"/></svg></div>
         <h3>High Peak</h3>
         <p>Lookout camera and Ambient Weather station on the High Peak site.</p>
-        <span class="badge-needslink">Camera link pending</span>
+        <div class="cam-view" data-camera="high-peak">
+          <span class="cam-empty">Camera feed coming soon</span>
+        </div>
+        <div class="cam-meta" data-camera-meta="high-peak"><span>View only — camera control stays with net control</span></div>
         <div class="card-links">
-          <!-- NEEDS-LINK: High Peak lookout camera URL -->
-          <a class="btn pending" href="#" aria-disabled="true" onclick="return false;">Camera</a>
           <a class="btn" href="https://ambientweather.net/dashboard/685ae460fd7a5c962b03d3ce4642b000" target="_blank" rel="noopener">WX station ↗</a>
         </div>
       </article>
@@ -507,10 +528,11 @@
         <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20l7-14 4 7 3-4 6 11H2Z"/></svg></div>
         <h3>West Mountain</h3>
         <p>Lookout camera and Ambient Weather station on the West Mountain site.</p>
-        <span class="badge-needslink">Camera link pending</span>
+        <div class="cam-view" data-camera="west-mountain">
+          <span class="cam-empty">Camera feed coming soon</span>
+        </div>
+        <div class="cam-meta" data-camera-meta="west-mountain"><span>View only — camera control stays with net control</span></div>
         <div class="card-links">
-          <!-- NEEDS-LINK: West Mountain lookout camera URL -->
-          <a class="btn pending" href="#" aria-disabled="true" onclick="return false;">Camera</a>
           <a class="btn" href="https://ambientweather.net/dashboard/4e0cd50214d802ee82e5bb399c846ea4" target="_blank" rel="noopener">WX station ↗</a>
         </div>
       </article>
@@ -613,6 +635,62 @@
     <span class="foot-mono">NWS County Warning Area: LZK · Garland, Montgomery, Pike &amp; Hot Spring Co., AR</span>
   </div>
 </footer>
+
+<script>
+  // ---- Lookout cameras -------------------------------------------------
+  // View-only by design: this page shows a still image the site pushes
+  // out every minute, or a YouTube Live restream during severe weather.
+  // It never connects to the camera itself, so visitors have no PTZ or
+  // settings path. See cameras/README.md.
+  //
+  // To bring a camera live:
+  //   snapshotUrl   - public URL of the latest still (site box uploads
+  //                   a fresh JPEG about once a minute)
+  //   youtubeLiveId - set during a live restream to swap the still for
+  //                   the live player; set back to null afterwards
+  const DLAS_CAMERAS = {
+    "high-peak":     { snapshotUrl: null, youtubeLiveId: null },
+    "west-mountain": { snapshotUrl: null, youtubeLiveId: null },
+  };
+  const CAM_REFRESH_MS = 60 * 1000;
+
+  function renderCamera(key) {
+    const cfg = DLAS_CAMERAS[key];
+    const view = document.querySelector(`[data-camera="${key}"]`);
+    const meta = document.querySelector(`[data-camera-meta="${key}"]`);
+    if (!cfg || !view) return;
+
+    if (cfg.youtubeLiveId) {
+      view.innerHTML =
+        `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(cfg.youtubeLiveId)}?autoplay=1&mute=1" ` +
+        `title="Live lookout camera" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+      if (meta) meta.innerHTML = '<span class="cam-live">Live</span><span>View only</span>';
+      return;
+    }
+
+    if (cfg.snapshotUrl) {
+      const stamp = new Date();
+      const img = new Image();
+      img.alt = "Latest lookout camera still";
+      img.onload = () => {
+        view.replaceChildren(img);
+        if (meta) meta.innerHTML =
+          `<span>Updated ${stamp.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}</span><span>View only</span>`;
+      };
+      img.onerror = () => {
+        if (meta) meta.innerHTML = '<span>Camera still unavailable — retrying</span><span>View only</span>';
+      };
+      img.src = cfg.snapshotUrl + (cfg.snapshotUrl.includes('?') ? '&' : '?') + 't=' + stamp.getTime();
+    }
+  }
+
+  Object.keys(DLAS_CAMERAS).forEach((key) => {
+    renderCamera(key);
+    if (!DLAS_CAMERAS[key].youtubeLiveId) {
+      setInterval(() => renderCamera(key), CAM_REFRESH_MS);
+    }
+  });
+</script>
 
 <script>
   // Set after deploying service/ (see service/README.md) — e.g.
