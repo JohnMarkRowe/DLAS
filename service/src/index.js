@@ -2,7 +2,7 @@
 //
 // Runs on Cloudflare Workers. On a cron schedule, fetches the SPC's public
 // Day 1/2/3 categorical convective outlook GeoJSON, checks whether any of
-// the five covered counties fall inside a risk polygon at or above the
+// the six covered counties fall inside a risk polygon at or above the
 // alert threshold, and emails every active subscriber when a new outlook
 // issuance crosses that threshold.
 //
@@ -18,6 +18,7 @@ const COUNTIES = [
   { name: "Hot Spring", lon: -92.95389, lat: 34.31861 },
   { name: "Pike", lon: -93.6575, lat: 34.16667 },
   { name: "Polk", lon: -94.24083, lat: 34.50194 },
+  { name: "Clark", lon: -93.17621, lat: 34.05332 },
 ];
 
 // SPC categorical outlook risk levels, in ascending order of severity.
@@ -364,7 +365,7 @@ async function handleSubscribe(request, env) {
         `${confirmUrl(env, confirmToken)}\n\n` +
         "You'll then get an email whenever the Storm Prediction Center " +
         "posts a Marginal risk or higher on the Day 1-3 convective " +
-        "outlook for Garland, Montgomery, Hot Spring, Pike, or Polk " +
+        outlook for Garland, Montgomery, Hot Spring, Pike, Polk, or Clark " +
         "County, AR.\n\n" +
         "If you didn't ask for this, ignore this email — you will not " +
         "be subscribed and no alerts will be sent. This is a volunteer " +
