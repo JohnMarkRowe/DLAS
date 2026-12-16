@@ -365,7 +365,7 @@ async function handleSubscribe(request, env) {
         `${confirmUrl(env, confirmToken)}\n\n` +
         "You'll then get an email whenever the Storm Prediction Center " +
         "posts a Marginal risk or higher on the Day 1-3 convective " +
-        outlook for Garland, Montgomery, Hot Spring, Pike, Polk, or Clark " +
+        "outlook for Garland, Montgomery, Hot Spring, Pike, Polk, or Clark " +
         "County, AR.\n\n" +
         "If you didn't ask for this, ignore this email — you will not " +
         "be subscribed and no alerts will be sent. This is a volunteer " +
