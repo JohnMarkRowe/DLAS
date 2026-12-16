@@ -1,4 +1,4 @@
-// Diamond Lakes Skywarn — SPC Convective Outlook Email Alert Service
+// Diamond Lakes Area Skywarn — SPC Convective Outlook Email Alert Service
 //
 // Runs on Cloudflare Workers. On a cron schedule, fetches the SPC's public
 // Day 1/2/3 categorical convective outlook GeoJSON, checks whether any of
@@ -116,7 +116,7 @@ async function sendEmail(env, to, subject, text) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: env.FROM_EMAIL, // e.g. "Diamond Lakes Skywarn <onboarding@resend.dev>"
+      from: env.FROM_EMAIL, // e.g. "Diamond Lakes Area Skywarn <onboarding@resend.dev>"
       to: [to],
       subject,
       text,
@@ -248,7 +248,7 @@ async function runOutlookCheck(env) {
 
   for (const row of subs.results) {
     const body = `${bodyIntro}\nUnsubscribe: ${unsubscribeUrl(env, row.unsubscribe_token)}\n`;
-    await sendEmail(env, row.email, `Diamond Lakes Skywarn: SPC ${highest} issued`, body);
+    await sendEmail(env, row.email, `Diamond Lakes Area Skywarn: SPC ${highest} issued`, body);
   }
 }
 
@@ -256,16 +256,33 @@ async function runOutlookCheck(env) {
 // HTTP handlers
 // ---------------------------------------------------------------------------
 
-function corsHeaders(env) {
-  return {
-    "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
+function allowedOrigins(env) {
+  return String(env.ALLOWED_ORIGINS || env.ALLOWED_ORIGIN || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
+function corsHeaders(request, env) {
+  const origin = request.headers.get("Origin");
+  const headers = {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin",
   };
+  if (origin && allowedOrigins(env).includes(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
+
+function originAllowed(request, env) {
+  const origin = request.headers.get("Origin");
+  return !origin || allowedOrigins(env).includes(origin);
 }
 
 async function handleSubscribe(request, env) {
-  const headers = { ...corsHeaders(env), "Content-Type": "application/json" };
+  const headers = { ...corsHeaders(request, env), "Content-Type": "application/json" };
   const ok = () => new Response(JSON.stringify({ ok: true }), { headers });
 
   let body;
@@ -333,9 +350,9 @@ async function handleSubscribe(request, env) {
     await sendEmail(
       env,
       email,
-      "Confirm your Diamond Lakes Skywarn alerts",
+      "Confirm your Diamond Lakes Area Skywarn alerts",
       "Someone (hopefully you) asked to subscribe this address to " +
-        "Diamond Lakes Skywarn severe-weather email alerts.\n\n" +
+        "Diamond Lakes Area Skywarn severe-weather email alerts.\n\n" +
         "Confirm here within 48 hours:\n" +
         `${confirmUrl(env, confirmToken)}\n\n` +
         "You'll then get an email whenever the Storm Prediction Center " +
@@ -360,7 +377,7 @@ async function handleConfirm(request, env) {
   const token = new URL(request.url).searchParams.get("token");
   const html = (message) =>
     new Response(
-      `<!doctype html><meta charset="utf-8"><title>Diamond Lakes Skywarn</title>` +
+      `<!doctype html><meta charset="utf-8"><title>Diamond Lakes Area Skywarn</title>` +
         `<body style="font-family:sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;">` +
         `<p>${message}</p></body>`,
       { headers: { "Content-Type": "text/html; charset=utf-8" } }
@@ -381,12 +398,12 @@ async function handleConfirm(request, env) {
     );
   }
   if (row.status === "active") {
-    return html("You're already subscribed to Diamond Lakes Skywarn alerts.");
+    return html("You're already subscribed to Diamond Lakes Area Skywarn alerts.");
   }
   if (row.confirm_expires_at && row.confirm_expires_at < new Date().toISOString()) {
     return html(
       "That confirmation link has expired. Please sign up again on the " +
-        "Diamond Lakes Skywarn page and use the fresh link."
+        "Diamond Lakes Area Skywarn page and use the fresh link."
     );
   }
 
@@ -397,7 +414,7 @@ async function handleConfirm(request, env) {
     .run();
 
   return html(
-    "You're subscribed to Diamond Lakes Skywarn alerts. Every alert " +
+    "You're subscribed to Diamond Lakes Area Skywarn alerts. Every alert " +
       "email includes a one-click unsubscribe link."
   );
 }
@@ -406,7 +423,7 @@ async function handleUnsubscribe(request, env) {
   const token = new URL(request.url).searchParams.get("token");
   const html = (message) =>
     new Response(
-      `<!doctype html><meta charset="utf-8"><title>Diamond Lakes Skywarn</title>` +
+      `<!doctype html><meta charset="utf-8"><title>Diamond Lakes Area Skywarn</title>` +
         `<body style="font-family:sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;">` +
         `<p>${message}</p></body>`,
       { headers: { "Content-Type": "text/html; charset=utf-8" } }
@@ -418,7 +435,7 @@ async function handleUnsubscribe(request, env) {
     .bind(token)
     .run();
 
-  return html("You've been unsubscribed from Diamond Lakes Skywarn alerts.");
+  return html("You've been unsubscribed from Diamond Lakes Area Skywarn alerts.");
 }
 
 export default {
@@ -426,9 +443,18 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      return new Response(null, { headers: corsHeaders(env) });
+      if (!originAllowed(request, env)) {
+        return new Response(null, { status: 403, headers: corsHeaders(request, env) });
+      }
+      return new Response(null, { headers: corsHeaders(request, env) });
     }
     if (url.pathname === "/subscribe" && request.method === "POST") {
+      if (!originAllowed(request, env)) {
+        return new Response(JSON.stringify({ error: "Origin not allowed." }), {
+          status: 403,
+          headers: { ...corsHeaders(request, env), "Content-Type": "application/json" },
+        });
+      }
       return handleSubscribe(request, env);
     }
     if (url.pathname === "/confirm" && request.method === "GET") {

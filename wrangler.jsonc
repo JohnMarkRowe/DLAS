@@ -1,0 +1,15 @@
+{
+  // Public DLAS page only. The alert Worker, D1 database, cron trigger,
+  // and email sending stay in the separate alert service.
+  "name": "dlas",
+  "compatibility_date": "2026-12-08",
+  "workers_dev": true,
+  "assets": {
+    // Workers Builds creates dist/ from an allowlist before deploying.
+    // Never point this at the repository root: the repository contains
+    // material that must not be published as website files.
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

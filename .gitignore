@@ -1,0 +1,3 @@
+# Generated Cloudflare static-site output
+dist/
+.wrangler/

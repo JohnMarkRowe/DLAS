@@ -1,4 +1,4 @@
-# Diamond Lakes Skywarn — Severe Weather Email Alert Service
+# Diamond Lakes Area Skywarn — Severe Weather Email Alert Service
 
 Emails subscribers when the Storm Prediction Center issues a **Marginal
 risk or higher** (MRGL/SLGT/ENH/MDT/HIGH) on the Day 1, 2, or 3 convective
@@ -46,7 +46,7 @@ covers this easily (cron trigger + D1 database). Email sending is via
    **Optional, later:** if DLAS or Arkansas AUXCOMM ever gets a domain (or
    already controls one, e.g. a subdomain of `arkansasauxcomm.org`), verify
    it under Console → Domains and switch `FROM_EMAIL` in `wrangler.toml` to
-   `Diamond Lakes Skywarn <alerts@your-domain>` — no added cost, just
+   `Diamond Lakes Area Skywarn <alerts@your-domain>` — no added cost, just
    better deliverability.
 
 ### 3. Wire the secret into the Worker
@@ -100,6 +100,11 @@ strangers or burn the Resend quota:
   excess attempts get HTTP 429.
 - **Already subscribed:** posting an active address returns success but
   sends no email.
+
+The browser origins allowed to call `/subscribe` are the exact,
+comma-separated `ALLOWED_ORIGINS` values in `wrangler.toml`: GitHub Pages
+(rollback), the Cloudflare `workers.dev` page, and the apex/www custom
+domain. Do not replace them with a wildcard.
 
 Upgrading an existing deployment: run the migration once, then redeploy:
 

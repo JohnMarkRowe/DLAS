@@ -14,18 +14,18 @@ database_name = "dlas-alerts"
 database_id = "c2cb2f05-ccb4-45b5-a20c-5133354437f3"
 
 [vars]
-# The GitHub Pages origin allowed to call /subscribe. Change if you ever
-# move off johnmarkrowe.github.io.
-ALLOWED_ORIGIN = "https://johnmarkrowe.github.io"
+# Exact browser origins allowed to call /subscribe. Keep GitHub Pages in
+# the list while it remains the rollback copy; never use a wildcard.
+ALLOWED_ORIGINS = "https://johnmarkrowe.github.io,https://dlas.n5xfw.workers.dev,https://diamondlakesareaskywarn.org,https://www.diamondlakesareaskywarn.org"
 
 # This Worker's own public URL, used to build unsubscribe links in emails.
 # Update after your first `wrangler deploy` prints the real workers.dev URL.
 SELF_URL = "https://dlas-severe-alerts.n5xfw.workers.dev"
 
-# The Resend sender identity. "Diamond Lakes Skywarn <onboarding@resend.dev>"
+# The Resend sender identity. "Diamond Lakes Area Skywarn <onboarding@resend.dev>"
 # works immediately with no domain setup; switch to a verified domain
 # address later for better deliverability (see README.md).
-FROM_EMAIL = "Diamond Lakes Skywarn <onboarding@resend.dev>"
+FROM_EMAIL = "Diamond Lakes Area Skywarn <onboarding@resend.dev>"
 
 # Secret (RESEND_API_KEY) is NOT set here.
 # Set it with `wrangler secret put RESEND_API_KEY` — see README.md.
