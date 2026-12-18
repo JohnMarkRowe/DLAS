@@ -19,8 +19,9 @@ database_id = "c2cb2f05-ccb4-45b5-a20c-5133354437f3"
 ALLOWED_ORIGINS = "https://johnmarkrowe.github.io,https://dlas.n5xfw.workers.dev,https://diamondlakesareaskywarn.org,https://www.diamondlakesareaskywarn.org"
 
 # This Worker's own public URL, used to build unsubscribe links in emails.
-# Update after your first `wrangler deploy` prints the real workers.dev URL.
-SELF_URL = "https://dlas-severe-alerts.n5xfw.workers.dev"
+# Email confirm/unsubscribe links land on the site domain, which
+# proxies them to this Worker (workers.dev is blocked by some browsers).
+SELF_URL = "https://diamondlakesareaskywarn.org"
 
 # The Resend sender identity. "Diamond Lakes Area Skywarn <onboarding@resend.dev>"
 # works immediately with no domain setup; switch to a verified domain

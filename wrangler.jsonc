@@ -16,7 +16,7 @@
     // material that must not be published as website files.
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"],
+    "run_worker_first": ["/api/*", "/confirm", "/unsubscribe"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   }
