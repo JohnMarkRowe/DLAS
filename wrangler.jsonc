@@ -1,14 +1,22 @@
 {
-  // Public DLAS page only. The alert Worker, D1 database, cron trigger,
-  // and email sending stay in the separate alert service.
+  // Public DLAS page. The alert Worker, D1 database, cron trigger,
+  // and email sending stay in the separate alert service; this Worker
+  // only proxies /api/subscribe to it same-origin (see src/worker.js)
+  // so browsers/extensions blocking workers.dev cannot break signup.
   "name": "dlas",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-08",
   "workers_dev": true,
+  "services": [
+    { "binding": "ALERTS", "service": "dlas-severe-alerts" }
+  ],
   "assets": {
     // Workers Builds creates dist/ from an allowlist before deploying.
     // Never point this at the repository root: the repository contains
     // material that must not be published as website files.
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   }

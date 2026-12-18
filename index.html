@@ -817,11 +817,20 @@
     statusEl.className = "alert-status";
 
     try {
-      const res = await fetch(DLAS_ALERT_API + "/subscribe", {
+      // Same-origin first: some browsers/extensions block workers.dev.
+      // Fall back to the alert service directly if the proxy is absent.
+      const post = (url) => fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, consent }),
       });
+      let res;
+      try {
+        res = await post("/api/subscribe");
+        if (res.status === 404 || res.status === 405) throw new Error("no proxy");
+      } catch (proxyErr) {
+        res = await post(DLAS_ALERT_API + "/subscribe");
+      }
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
