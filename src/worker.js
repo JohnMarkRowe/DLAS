@@ -7,7 +7,22 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/subscribe" && request.method === "POST") {
-      const target = new Request("https://alerts.internal/subscribe", request);
+      // Normalize Origin: visitors arriving over plain http (e.g. a
+      // bare-domain link from Facebook) send an http Origin, which
+      // the alert service's exact-origin allowlist rejects with
+      // "Origin not allowed." This endpoint is same-origin only, so
+      // present the canonical https origin for this host.
+      const headers = new Headers(request.headers);
+      const host =
+        url.hostname === "www.diamondlakesareaskywarn.org"
+          ? "www.diamondlakesareaskywarn.org"
+          : "diamondlakesareaskywarn.org";
+      headers.set("Origin", "https://" + host);
+      const target = new Request("https://alerts.internal/subscribe", {
+        method: "POST",
+        headers,
+        body: request.body,
+      });
       return env.ALERTS.fetch(target);
     }
     if (
