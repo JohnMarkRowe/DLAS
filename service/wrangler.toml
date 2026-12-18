@@ -16,7 +16,7 @@ database_id = "c2cb2f05-ccb4-45b5-a20c-5133354437f3"
 [vars]
 # Exact browser origins allowed to call /subscribe. Keep GitHub Pages in
 # the list while it remains the rollback copy; never use a wildcard.
-ALLOWED_ORIGINS = "https://johnmarkrowe.github.io,https://dlas.n5xfw.workers.dev,https://diamondlakesareaskywarn.org,https://www.diamondlakesareaskywarn.org"
+ALLOWED_ORIGINS = "https://johnmarkrowe.github.io,https://dlas.n5xfw.workers.dev,https://diamondlakesareaskywarn.org,https://www.diamondlakesareaskywarn.org,http://diamondlakesareaskywarn.org,http://www.diamondlakesareaskywarn.org"
 
 # This Worker's own public URL, used to build unsubscribe links in emails.
 # Email confirm/unsubscribe links land on the site domain, which
